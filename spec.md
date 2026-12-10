@@ -6,7 +6,7 @@ Let a user draw a 2D roller coaster track, run a car along it, and observe the c
 
 ## Core experience
 
-1. The user edits a track on a 2D canvas by dragging its control points.
+1. Before the run, the user edits a track on a 2D canvas by dragging its control points. The track is locked while the car is running.
 2. The user sets the car's starting height and starts the simulation.
 3. The car moves along the track while live speed and g-force readings update.
 4. The user can pause, resume, or reset the run and inspect any failure markers.
@@ -68,6 +68,6 @@ Let a user draw a 2D roller coaster track, run a car along it, and observe the c
 ## Open decisions
 
 - Should the user be able to add and delete control points, or only move a fixed set?
-- Should the track be editable while the simulation is running, or only before a run?
+- Track editing is limited to before a run; the track is locked during simulation.
 - Should the g-force limit be adjustable, or is a fixed 3 g limit enough for the first version?
 - Should charts use track position, elapsed time, or allow switching between both?

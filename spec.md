@@ -47,10 +47,11 @@ Let a user draw a 2D roller coaster track, run a car along it, and observe the c
 
 ## Look and feel
 
-- Clean, readable interface centered on a large 2D track canvas.
-- Put live numeric readings near the canvas and the charts below it.
-- Make draggable points, start/end markers, the car, and failure markers visually distinct.
-- Keep controls and labels understandable without requiring the user to know the equations.
+- Use a bright, playful amusement-park style with bold colors, friendly shapes, and lively details.
+- Keep the large 2D track canvas as the visual focus, with live readings in colorful, easy-to-scan cards and charts below.
+- Give the track, car, draggable points, start/end markers, and failure markers distinct colors and shapes.
+- Add small animations and visual feedback when the car moves or the user edits the track.
+- Keep text, controls, and chart labels clear and readable. The playful style should not make the physics harder to understand.
 
 ## Validation
 

@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff8e8">
+  <title>Loop Lab — Coaster Studio</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #24304b;
+      --muted: #68738a;
+      --paper: #fffdf8;
+      --line: #e8e5db;
+      --purple: #7057e8;
+      --pink: #f05d8b;
+      --mint: #36b894;
+      --yellow: #ffc94a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background: #fff8e8;
+      font-family: ui-rounded, "SF Pro Rounded", "Avenir Next", Avenir, system-ui, sans-serif;
+    }
+    button, input { font: inherit; }
+    .page { width: min(1240px, 100% - 40px); margin: 0 auto; padding: 26px 0 44px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 15px; color: white; background: var(--purple); font-size: 25px; box-shadow: 0 5px 0 #503bc4; }
+    h1 { margin: 0; font-size: clamp(22px, 4vw, 30px); letter-spacing: -1px; }
+    .subtitle { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+    .stage-tag { padding: 9px 14px; border: 1px solid #e6dcff; border-radius: 999px; background: #f2edff; color: #5e49ca; font-size: 12px; font-weight: 800; white-space: nowrap; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 18px; align-items: stretch; }
+    .card { border: 1px solid var(--line); border-radius: 22px; background: var(--paper); box-shadow: 0 8px 24px #65502b0d; }
+    .canvas-card { overflow: hidden; }
+    .card-heading { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 13px; }
+    .card-heading h2, .side h2 { margin: 0; font-size: 16px; letter-spacing: -.3px; }
+    .hint { color: var(--muted); font-size: 12px; }
+    .canvas-wrap { position: relative; padding: 0 12px 12px; }
+    svg { display: block; width: 100%; height: auto; border-radius: 16px; background: #dff5ff; touch-action: none; user-select: none; }
+    .track-shadow { fill: none; stroke: #37345f; stroke-width: 19; stroke-linecap: round; stroke-linejoin: round; opacity: .13; }
+    .track-line { fill: none; stroke: #7057e8; stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; }
+    .track-highlight { fill: none; stroke: #b6aaff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 2 14; }
+    .point { cursor: grab; touch-action: none; }
+    .point:active { cursor: grabbing; }
+    .point-ring { fill: #fff; stroke: var(--pink); stroke-width: 5; }
+    .point-core { fill: var(--pink); }
+    .point:focus { outline: none; }
+    .point:focus .point-ring { stroke: #24304b; }
+    .endpoint-label { font-size: 12px; font-weight: 800; fill: var(--ink); }
+    .axis-label { font-size: 11px; fill: #65728a; font-weight: 700; }
+    .side { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+    .side-intro { margin: -10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .height-box { padding: 16px; border-radius: 17px; background: #fff5d9; }
+    .height-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    label { font-weight: 800; font-size: 13px; }
+    output { color: #b66b06; font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    input[type="range"] { display: block; width: 100%; margin: 15px 0 6px; accent-color: #f2a900; cursor: pointer; }
+    .range-labels { display: flex; justify-content: space-between; color: #81775f; font-size: 11px; }
+    .point-note { display: flex; gap: 11px; align-items: flex-start; padding: 13px; border-radius: 15px; background: #f1efff; color: #5949a7; font-size: 12px; line-height: 1.4; }
+    .point-note b { display: block; margin-bottom: 2px; color: #423584; }
+    .note-icon { font-size: 19px; }
+    .reset { width: 100%; border: 0; border-radius: 13px; padding: 12px 15px; background: var(--purple); color: #fff; font-weight: 800; box-shadow: 0 4px 0 #503bc4; cursor: pointer; transition: transform .12s, box-shadow .12s; }
+    .reset:hover { transform: translateY(-1px); box-shadow: 0 5px 0 #503bc4; }
+    .reset:active { transform: translateY(2px); box-shadow: 0 2px 0 #503bc4; }
+    .next-card { margin-top: 18px; padding: 16px 19px; display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+    .next-icon { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 11px; background: #e3f8ee; font-size: 18px; }
+    .next-card strong { display: block; margin-bottom: 2px; color: var(--ink); }
+    .physics { margin-top: 18px; padding: 18px; }
+    .physics-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 13px; }
+    .physics-head h2 { margin: 0; font-size: 16px; }
+    .physics-head span { color: var(--muted); font-size: 11px; }
+    .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .metric { padding: 14px 16px; border-radius: 16px; background: #f0edff; }
+    .metric:last-child { background: #e6f8ef; }
+    .metric-label { display: block; color: #5b5590; font-size: 12px; font-weight: 700; }
+    .metric-value { display: block; margin-top: 5px; color: #503bc4; font-size: 27px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .metric:last-child .metric-value { color: #158263; }
+    .metric-detail { display: block; margin-top: 1px; color: var(--muted); font-size: 11px; }
+    .physics-note { margin: 12px 2px 0; color: var(--muted); font-size: 11px; line-height: 1.4; }
+    .footer { margin: 16px 4px 0; color: #837f73; font-size: 11px; text-align: center; }
+    @media (max-width: 800px) {
+      .page { width: min(100% - 24px, 650px); padding-top: 17px; }
+      main { grid-template-columns: 1fr; }
+      .side { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+      .side h2, .side-intro { grid-column: 1 / -1; }
+      .side-intro { margin-top: -9px; }
+      .reset { align-self: center; }
+    }
+    @media (max-width: 480px) {
+      .page { width: min(100% - 18px, 440px); }
+      .subtitle { font-size: 11px; }
+      .stage-tag { padding: 8px 10px; font-size: 10px; }
+      .brand { gap: 9px; }
+      .brand-mark { width: 40px; height: 40px; }
+      .side { grid-template-columns: 1fr; }
+      .side h2, .side-intro { grid-column: auto; }
+      .card-heading { padding: 15px 15px 11px; }
+      .hint { max-width: 125px; text-align: right; line-height: 1.3; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">↗</div>
+        <div><h1>Loop Lab</h1><p class="subtitle">Your tiny coaster design studio</p></div>
+      </div>
+      <div class="stage-tag">🎢 TRACK EDITOR</div>
+    </header>
+
+    <main>
+      <section class="card canvas-card" aria-labelledby="track-title">
+        <div class="card-heading">
+          <h2 id="track-title">Shape your track</h2>
+          <span class="hint">Drag the pink points to edit</span>
+        </div>
+        <div class="canvas-wrap">
+          <svg id="track-canvas" viewBox="0 0 960 460" role="application" aria-label="Roller coaster track editor. Drag pink control points to shape the track.">
+            <defs>
+              <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#bcecff"/><stop offset="1" stop-color="#f3fbff"/></linearGradient>
+              <linearGradient id="hill" x2="0" y2="1"><stop stop-color="#92dfb1"/><stop offset="1" stop-color="#bcebc9"/></linearGradient>
+              <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#ffffff" stroke-opacity=".42" stroke-width="1"/></pattern>
+            </defs>
+            <rect width="960" height="460" fill="url(#sky)"/>
+            <rect width="960" height="460" fill="url(#grid)"/>
+            <g fill="#fff" opacity=".82" aria-hidden="true">
+              <circle cx="165" cy="75" r="19"/><circle cx="188" cy="67" r="25"/><circle cx="215" cy="77" r="17"/><rect x="160" y="76" width="58" height="17" rx="8"/>
+              <circle cx="680" cy="91" r="15"/><circle cx="701" cy="83" r="22"/><circle cx="726" cy="93" r="15"/><rect x="675" y="91" width="54" height="15" rx="7"/>
+            </g>
+            <circle cx="852" cy="69" r="28" fill="#ffd166" opacity=".9"/>
+            <path d="M0 395 Q160 355 310 394 T620 382 T960 375 V460 H0Z" fill="url(#hill)"/>
+            <path d="M0 424 Q160 390 310 423 T620 412 T960 406" fill="none" stroke="#70c996" stroke-width="3" opacity=".65"/>
+            <g id="track-layer"></g>
+            <g id="points-layer"></g>
+            <text x="39" y="437" class="axis-label">HEIGHT ↑</text>
+            <text x="887" y="437" class="axis-label">TRACK →</text>
+          </svg>
+        </div>
+      </section>
+
+      <aside class="card side" aria-labelledby="settings-title">
+        <h2 id="settings-title">Track settings</h2>
+        <p class="side-intro">Start with a big first drop, then bend and swoop your way to the finish.</p>
+        <div class="height-box">
+          <div class="height-head"><label for="height">Starting crest</label><output id="height-output" for="height">60 m</output></div>
+          <input id="height" type="range" min="0" max="100" step="1" value="60" aria-describedby="height-range">
+          <div class="range-labels" id="height-range"><span>0 m</span><span>100 m</span></div>
+        </div>
+        <div class="point-note"><span class="note-icon" aria-hidden="true">👆</span><span><b>Make it yours</b>Drag each pink handle. The track reshapes as you go.</span></div>
+        <button class="reset" id="reset-track" type="button">↺ &nbsp; Reset track</button>
+      </aside>
+    </main>
+
+    <section class="card physics" aria-labelledby="physics-title">
+      <div class="physics-head"><h2 id="physics-title">Ride preview</h2><span>Updates as you shape the track</span></div>
+      <div class="metrics">
+        <div class="metric"><span class="metric-label">Top speed</span><output class="metric-value" id="speed-value">0.00</output><span class="metric-detail" id="speed-detail">m/s · from starting height</span></div>
+        <div class="metric"><span class="metric-label">Peak normal g-force</span><output class="metric-value" id="gforce-value">1.00</output><span class="metric-detail" id="gforce-detail">g · along reachable track</span></div>
+      </div>
+      <p class="physics-note">Estimated from rest with no friction or air resistance. The preview only includes track at or below the starting height.</p>
+    </section>
+    <p class="footer">A little science, a lot of coaster energy. &nbsp;·&nbsp; Stage 2 of 4</p>
+  </div>
+
+  <script>
+    (() => {
+      const svg = document.querySelector('#track-canvas');
+      const trackLayer = document.querySelector('#track-layer');
+      const pointsLayer = document.querySelector('#points-layer');
+      const heightInput = document.querySelector('#height');
+      const heightOutput = document.querySelector('#height-output');
+      const speedValue = document.querySelector('#speed-value');
+      const speedDetail = document.querySelector('#speed-detail');
+      const gforceValue = document.querySelector('#gforce-value');
+      const gforceDetail = document.querySelector('#gforce-detail');
+      const gravity = 9.81;
+      const initialPoints = [
+        { x: 80, y: 232, fixed: true, label: 'Start' },
+        { x: 220, y: 260 },
+        { x: 365, y: 302 },
+        { x: 515, y: 355 },
+        { x: 665, y: 235 },
+        { x: 805, y: 325 },
+        { x: 900, y: 345, fixed: true, label: 'Finish' }
+      ];
+      let points = initialPoints.map(point => ({ ...point }));
+      let dragging = -1;
+
+      function smoothPath(values) {
+        let d = `M ${values[0].x} ${values[0].y}`;
+        for (let i = 1; i < values.length - 1; i++) {
+          const midX = (values[i].x + values[i + 1].x) / 2;
+          const midY = (values[i].y + values[i + 1].y) / 2;
+          d += ` Q ${values[i].x} ${values[i].y} ${midX} ${midY}`;
+        }
+        const last = values[values.length - 1];
+        d += ` T ${last.x} ${last.y}`;
+        return d;
+      }
+
+      function render() {
+        const d = smoothPath(points);
+        trackLayer.innerHTML = `
+          <path class="track-shadow" d="${d}"/>
+          <path id="track-path" class="track-line" d="${d}"/>
+          <path class="track-highlight" d="${d}"/>
+        `;
+        pointsLayer.innerHTML = points.map((point, index) => {
+          if (point.fixed) {
+            const fill = point.label === 'Start' ? '#36b894' : '#ffc94a';
+            return `<g aria-hidden="true"><circle cx="${point.x}" cy="${point.y}" r="13" fill="${fill}" stroke="white" stroke-width="4"/><text x="${point.x}" y="${point.y - 22}" text-anchor="middle" class="endpoint-label">${point.label}</text></g>`;
+          }
+          return `<g class="point" data-index="${index}" tabindex="0" role="slider" aria-label="Track control point ${index}" aria-valuetext="Track point" transform="translate(${point.x} ${point.y})"><circle class="point-ring" r="13"/><circle class="point-core" r="4"/></g>`;
+        }).join('');
+        pointsLayer.querySelectorAll('.point').forEach(point => {
+          point.addEventListener('pointerdown', startDrag);
+          point.addEventListener('keydown', nudgePoint);
+        });
+        updatePhysicsPreview();
+      }
+
+      function updatePhysicsPreview() {
+        const path = trackLayer.querySelector('#track-path');
+        const totalLength = path.getTotalLength();
+        const count = 500;
+        const worldPoints = [];
+        let reachableLength = totalLength;
+        const startHeight = Number(heightInput.value);
+
+        for (let i = 0; i <= count; i++) {
+          const distance = totalLength * i / count;
+          const point = path.getPointAtLength(distance);
+          const height = (370 - point.y) / 2.7;
+          if (height > startHeight + 0.02) {
+            reachableLength = distance;
+            break;
+          }
+          worldPoints.push({ x: point.x / 7, y: height, distance });
+        }
+
+        let topSpeed = 0;
+        let peakNormalG = 0;
+        let peakAt = 0;
+        for (let i = 1; i < worldPoints.length - 1; i++) {
+          const a = worldPoints[i - 1];
+          const b = worldPoints[i];
+          const c = worldPoints[i + 1];
+          const ab = Math.hypot(b.x - a.x, b.y - a.y);
+          const bc = Math.hypot(c.x - b.x, c.y - b.y);
+          const ac = Math.hypot(c.x - a.x, c.y - a.y);
+          if (ab === 0 || bc === 0 || ac === 0) continue;
+          const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+          const curvature = 2 * cross / (ab * bc * ac);
+          const tangentAngle = Math.atan2(c.y - a.y, c.x - a.x);
+          const speed = Math.sqrt(Math.max(0, 2 * gravity * (startHeight - b.y)));
+          const normalG = Math.cos(tangentAngle) + speed * speed * curvature / gravity;
+          topSpeed = Math.max(topSpeed, speed);
+          if (normalG > peakNormalG) {
+            peakNormalG = normalG;
+            peakAt = b.distance;
+          }
+        }
+        const reachableMeters = reachableLength / 7;
+        speedValue.value = topSpeed.toFixed(2);
+        speedValue.textContent = topSpeed.toFixed(2);
+        speedDetail.textContent = `m/s · about ${reachableMeters.toFixed(1)} m reachable`;
+        gforceValue.value = peakNormalG.toFixed(2);
+        gforceValue.textContent = peakNormalG.toFixed(2);
+        gforceDetail.textContent = `g · peak at ${ (peakAt / 7).toFixed(1) } m`;
+      }
+
+      function svgPosition(event) {
+        const p = svg.createSVGPoint();
+        p.x = event.clientX;
+        p.y = event.clientY;
+        return p.matrixTransform(svg.getScreenCTM().inverse());
+      }
+
+      function startDrag(event) {
+        dragging = Number(event.currentTarget.dataset.index);
+        svg.setPointerCapture(event.pointerId);
+      }
+
+      function movePoint(event) {
+        if (dragging < 0) return;
+        const position = svgPosition(event);
+        const minX = points[dragging - 1].x + 35;
+        const maxX = points[dragging + 1].x - 35;
+        points[dragging].x = Math.max(minX, Math.min(maxX, position.x));
+        points[dragging].y = Math.max(112, Math.min(380, position.y));
+        render();
+      }
+
+      function endDrag() { dragging = -1; }
+
+      function nudgePoint(event) {
+        const index = Number(event.currentTarget.dataset.index);
+        const offsets = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] };
+        if (!offsets[event.key]) return;
+        event.preventDefault();
+        const [dx, dy] = offsets[event.key];
+        const x = Math.max(points[index - 1].x + 35, Math.min(points[index + 1].x - 35, points[index].x + dx));
+        const y = Math.max(112, Math.min(380, points[index].y + dy));
+        points[index] = { ...points[index], x, y };
+        render();
+        pointsLayer.querySelector(`[data-index="${index}"]`)?.focus();
+      }
+
+      function setHeight() {
+        const height = Number(heightInput.value);
+        heightOutput.value = `${height} m`;
+        heightOutput.textContent = `${height} m`;
+        points[0].y = 370 - height * 2.7;
+        render();
+      }
+
+      svg.addEventListener('pointermove', movePoint);
+      svg.addEventListener('pointerup', endDrag);
+      svg.addEventListener('pointercancel', endDrag);
+      heightInput.addEventListener('input', setHeight);
+      document.querySelector('#reset-track').addEventListener('click', () => {
+        points = initialPoints.map(point => ({ ...point }));
+        heightInput.value = '60';
+        setHeight();
+      });
+      setHeight();
+    })();
+  </script>
+</body>
+</html>

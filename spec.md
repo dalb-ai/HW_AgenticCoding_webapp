@@ -14,6 +14,7 @@ Let a user draw a 2D roller coaster track, run a car along it, and observe the c
 ## Track editor
 
 - Show a large track canvas with visible start and end markers and draggable track control points.
+- Draw vertical support columns from the track to the ground, updating them when the track changes.
 - Use a smooth curve through the edited points. Updating a point updates the curve and ride calculations.
 - Show the track and car in a consistent 2D coordinate system, with height increasing upward.
 - Provide a starting crest height in the range 0–100 m and simulation controls (start, pause/resume, reset). Reject values outside this range.
@@ -33,7 +34,7 @@ Let a user draw a 2D roller coaster track, run a car along it, and observe the c
 
 ## Outputs
 
-- Animated car following the track.
+- Animated three-car train following the track.
 - Live speed reading, displayed in m/s.
 - Live normal g-force reading, displayed as a multiple of g.
 - Charts below the track canvas showing speed and normal g-force over track position for the current run.
@@ -41,7 +42,8 @@ Let a user draw a 2D roller coaster track, run a car along it, and observe the c
 
 ## Failure behavior
 
-- If normal g-force drops below 0 g, mark the spot and stop the simulation.
+- Before starting, check the full track for hills above the starting height. Mark the location and explain how to lower the hill or raise the starting height; do not start the ride.
+- If normal g-force drops below 0 g, mark the spot and continue the simulation with the car constrained to the track. This is a simplified track-following mode; a real car could lose contact there.
 - If normal g-force rises above 3 g, mark the spot and continue the simulation.
 - Explain markers with a short label or tooltip.
 
@@ -77,7 +79,7 @@ where `N` is the track's normal force and `m` is the car's mass. Mass cancels, s
 - Bottom of a valley with radius `R`: `κ = 1/R`, `α = 0`, so `normal_g = 1 + v²/(gR)`.
 - Top of a crest with radius `R`: `κ = -1/R`, `α = 0`, so `normal_g = 1 - v²/(gR)`.
 
-Confirm that `normal_g < 0` stops the run and marks the track, while `normal_g > 3` marks the track and allows the run to continue.
+Confirm that `normal_g < 0` marks the track and allows the car to continue along it, while `normal_g > 3` also marks the track and allows the run to continue.
 
 ## Out of scope
 

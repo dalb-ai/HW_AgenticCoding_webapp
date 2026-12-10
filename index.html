@@ -92,6 +92,27 @@
     .car-body { fill: #f05d8b; stroke: white; stroke-width: 3; }
     .car-window { fill: #fff3a8; }
     .car-wheel { fill: #34334b; stroke: white; stroke-width: 2; }
+    .support-outline { stroke: #fffdf8; stroke-width: 9; stroke-linecap: round; }
+    .support-column { stroke: #65748e; stroke-width: 5; stroke-linecap: round; }
+    .support-brace { stroke: #8390a5; stroke-width: 3; stroke-linecap: round; }
+    .charts { margin-top: 18px; }
+    .charts-title { margin: 0 0 12px; font-size: 17px; }
+    .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+    .chart-card { padding: 14px 14px 10px; overflow: hidden; }
+    .chart-card h3 { margin: 0 0 5px 3px; font-size: 13px; }
+    .chart-card svg { width: 100%; background: transparent; border-radius: 0; overflow: visible; }
+    .chart-gridline { stroke: #e8e7ef; stroke-width: 1; }
+    .chart-axis { stroke: #a6a4b3; stroke-width: 1.2; }
+    .chart-tick { fill: #858399; font-size: 10px; }
+    .chart-curve-speed { fill: none; stroke: #7057e8; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .chart-curve-g { fill: none; stroke: #19a681; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .chart-cursor { stroke: #f05d8b; stroke-width: 1.7; stroke-dasharray: 4 4; }
+    .chart-limit { stroke: #f2a900; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .chart-marker-high { fill: #ffad32; stroke: white; stroke-width: 1.5; }
+    .chart-marker-loss { fill: #ff573d; stroke: white; stroke-width: 1.5; }
+    .chart-empty { fill: #9491a3; font-size: 12px; }
+    .chart-key { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 4px 0; color: var(--muted); font-size: 11px; }
+    .key-dot { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; vertical-align: -1px; }
     .footer { margin: 16px 4px 0; color: #837f73; font-size: 11px; text-align: center; }
     @media (max-width: 800px) {
       .page { width: min(100% - 24px, 650px); padding-top: 17px; }
@@ -111,6 +132,11 @@
       .side h2, .side-intro { grid-column: auto; }
       .card-heading { padding: 15px 15px 11px; }
       .hint { max-width: 125px; text-align: right; line-height: 1.3; }
+    }
+    @media (max-width: 600px) {
+      .chart-grid { grid-template-columns: 1fr; }
+      .chart-card { padding-inline: 10px; }
+      .physics-head { align-items: flex-start; flex-direction: column; gap: 4px; }
     }
   </style>
 </head>
@@ -146,6 +172,7 @@
             <circle cx="852" cy="69" r="28" fill="#ffd166" opacity=".9"/>
             <path d="M0 395 Q160 355 310 394 T620 382 T960 375 V460 H0Z" fill="url(#hill)"/>
             <path d="M0 424 Q160 390 310 423 T620 412 T960 406" fill="none" stroke="#70c996" stroke-width="3" opacity=".65"/>
+            <g id="supports-layer"></g>
             <g id="track-layer"></g>
             <g id="points-layer"></g>
             <g id="failures-layer"></g>
@@ -175,7 +202,7 @@
         <div class="metric"><span class="metric-label" id="speed-label">Top speed preview</span><output class="metric-value" id="speed-value">0.00</output><span class="metric-detail" id="speed-detail">m/s · from starting height</span></div>
         <div class="metric"><span class="metric-label" id="gforce-label">Peak normal g-force</span><output class="metric-value" id="gforce-value">1.00</output><span class="metric-detail" id="gforce-detail">g · along reachable track</span></div>
       </div>
-      <p class="physics-note">Estimated from rest with no friction or air resistance. The preview only includes track at or below the starting height.</p>
+      <p class="physics-note">Estimated from rest with no friction or air resistance. The cart stays on the track; negative normal g-force is marked as a warning.</p>
       <div class="ride-controls">
         <button class="ride-primary" id="start-ride" type="button">▶ &nbsp; Start ride</button>
         <button class="ride-secondary" id="pause-ride" type="button" disabled>Ⅱ &nbsp; Pause</button>
@@ -183,13 +210,22 @@
       </div>
       <p class="ride-status" id="ride-status" role="status" aria-live="polite">Ready when you are. Shape the track, then start your ride!</p>
     </section>
-    <p class="footer">A little science, a lot of coaster energy. &nbsp;·&nbsp; Stage 3 of 4</p>
+    <section class="charts" aria-labelledby="charts-title">
+      <h2 class="charts-title" id="charts-title">Ride charts <span class="hint">· values across track position</span></h2>
+      <div class="chart-grid">
+        <article class="card chart-card"><h3>Speed <span class="hint">(m/s)</span></h3><svg id="speed-chart" viewBox="0 0 620 230" role="img" aria-label="Speed by track position"></svg></article>
+        <article class="card chart-card"><h3>Normal g-force <span class="hint">(g)</span></h3><svg id="gforce-chart" viewBox="0 0 620 230" role="img" aria-label="Normal g-force by track position"></svg></article>
+      </div>
+      <div class="chart-key" aria-label="Chart marker key"><span><i class="key-dot" style="background:#f05d8b"></i>Current position</span><span><i class="key-dot" style="background:#ffad32"></i>Above 3 g</span><span><i class="key-dot" style="background:#ff573d"></i>Negative g warning (cart stays on track)</span><span>Dashed line: 3 g limit</span></div>
+    </section>
+    <p class="footer">A little science, a lot of coaster energy. &nbsp;·&nbsp; Stage 4 of 4</p>
   </div>
 
   <script>
     (() => {
       const svg = document.querySelector('#track-canvas');
       const trackLayer = document.querySelector('#track-layer');
+      const supportsLayer = document.querySelector('#supports-layer');
       const pointsLayer = document.querySelector('#points-layer');
       const failuresLayer = document.querySelector('#failures-layer');
       const carLayer = document.querySelector('#car-layer');
@@ -205,15 +241,17 @@
       const startButton = document.querySelector('#start-ride');
       const pauseButton = document.querySelector('#pause-ride');
       const resetButton = document.querySelector('#reset-ride');
+      const speedChart = document.querySelector('#speed-chart');
+      const gforceChart = document.querySelector('#gforce-chart');
       const gravity = 9.81;
       const initialPoints = [
         { x: 80, y: 232, fixed: true, label: 'Start' },
-        { x: 220, y: 260 },
-        { x: 365, y: 302 },
-        { x: 515, y: 355 },
-        { x: 665, y: 235 },
-        { x: 805, y: 325 },
-        { x: 900, y: 345, fixed: true, label: 'Finish' }
+        { x: 220, y: 218 },
+        { x: 365, y: 227 },
+        { x: 515, y: 235 },
+        { x: 665, y: 213 },
+        { x: 805, y: 224 },
+        { x: 900, y: 230, fixed: true, label: 'Finish' }
       ];
       let points = initialPoints.map(point => ({ ...point }));
       let dragging = -1;
@@ -221,10 +259,14 @@
       let rideSamples = [];
       let rideCannotReachEnd = false;
       let rideDistance = 0;
+      const trainSpacing = 4;
+      let rideEndDistance = 0;
       let lastFrame = 0;
       let animationFrame = 0;
       let failureMarkers = [];
       let lastWarningDistance = -Infinity;
+      let lastNegativeGMarkerDistance = -Infinity;
+      let energyBarrier = null;
 
       function smoothPath(values) {
         let d = `M ${values[0].x} ${values[0].y}`;
@@ -239,12 +281,18 @@
       }
 
       function render() {
+        if (rideState === 'idle' && failureMarkers.length) {
+          failureMarkers = [];
+          renderFailureMarkers();
+          rideStatus.textContent = 'Track changed. Check it again before the ride.';
+        }
         const d = smoothPath(points);
         trackLayer.innerHTML = `
           <path class="track-shadow" d="${d}"/>
           <path id="track-path" class="track-line" d="${d}"/>
           <path class="track-highlight" d="${d}"/>
         `;
+        drawSupports();
         pointsLayer.innerHTML = points.map((point, index) => {
           if (point.fixed) {
             const fill = point.label === 'Start' ? '#36b894' : '#ffc94a';
@@ -260,11 +308,12 @@
         updatePhysicsPreview();
       }
 
-      function buildRideSamples() {
+      function buildRideSamples(includeUnreachable = false) {
         const path = trackLayer.querySelector('#track-path');
         const totalLength = path.getTotalLength();
         const count = 900;
         const raw = [];
+        energyBarrier = null;
         const startHeight = Number(heightInput.value);
 
         for (let i = 0; i <= count; i++) {
@@ -272,7 +321,11 @@
           const point = path.getPointAtLength(distance);
           const height = (370 - point.y) / 2.7;
           if (height > startHeight + 0.02) {
-            break;
+            const last = raw[raw.length - 1];
+            const x = point.x / 7;
+            const s = (last?.s || 0) + (last ? Math.hypot(x - last.x, height - last.y) : 0);
+            if (!energyBarrier) energyBarrier = { x: point.x, y: point.y, s, height };
+            if (!includeUnreachable) break;
           }
           const last = raw[raw.length - 1];
           const x = point.x / 7;
@@ -329,17 +382,76 @@
         gforceValue.value = peak.normalG.toFixed(2);
         gforceValue.textContent = peak.normalG.toFixed(2);
         gforceDetail.textContent = `g · peak at ${peak.s.toFixed(1)} m`;
-        if (rideState === 'idle') startButton.disabled = rideSamples.length < 3 || rideSamples[rideSamples.length - 1].s <= 0;
+        if (rideState === 'idle') startButton.disabled = false;
+        renderCharts(0);
+      }
+
+      function renderCharts(currentDistance) {
+        const end = rideSamples.length ? Math.max(rideSamples[rideSamples.length - 1].s, 1) : 1;
+        const left = 48;
+        const right = 600;
+        const top = 18;
+        const bottom = 184;
+        const xAt = s => left + Math.max(0, Math.min(1, s / end)) * (right - left);
+        const speedMax = Math.max(5, Math.ceil((rideSamples.reduce((max, sample) => Math.max(max, sample.speed || 0), 0) + 1) / 5) * 5);
+        const allG = rideSamples.map(sample => sample.normalG || 0);
+        const gMin = Math.min(-0.5, Math.floor(Math.min(0, ...allG) * 2) / 2);
+        const gMax = Math.max(3.5, Math.ceil(Math.max(3, ...allG) * 2) / 2);
+        const ySpeed = value => bottom - (value / speedMax) * (bottom - top);
+        const yG = value => bottom - ((value - gMin) / (gMax - gMin)) * (bottom - top);
+        const common = (mapY, max, unit) => {
+          let frame = '';
+          for (let i = 0; i <= 4; i++) {
+            const value = unit === 'm/s' ? max * i / 4 : gMin + (gMax - gMin) * i / 4;
+            const y = mapY(value);
+            frame += `<line class="chart-gridline" x1="${left}" y1="${y}" x2="${right}" y2="${y}"/><text class="chart-tick" x="${left - 8}" y="${y + 3}" text-anchor="end">${value.toFixed(1)}</text>`;
+          }
+          frame += `<line class="chart-axis" x1="${left}" y1="${top}" x2="${left}" y2="${bottom}"/><line class="chart-axis" x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}"/>`;
+          frame += `<text class="chart-tick" x="${left}" y="${bottom + 17}" text-anchor="middle">0</text><text class="chart-tick" x="${right}" y="${bottom + 17}" text-anchor="middle">${end.toFixed(0)}</text><text class="chart-tick" x="${(left + right) / 2}" y="${bottom + 34}" text-anchor="middle">Track position (m)</text>`;
+          if (!rideSamples.length) frame += `<text class="chart-empty" x="${(left + right) / 2}" y="105" text-anchor="middle">Shape a track to see its chart</text>`;
+          return frame;
+        };
+        const makePath = (key, mapY) => rideSamples.map((sample, i) => `${i ? 'L' : 'M'} ${xAt(sample.s).toFixed(1)} ${mapY(sample[key] || 0).toFixed(1)}`).join(' ');
+        const markersFor = (mapY, key) => failureMarkers.map(marker => `<circle class="${marker.kind === 'loss' ? 'chart-marker-loss' : 'chart-marker-high'}" cx="${xAt(marker.s)}" cy="${mapY(marker[key])}" r="5"><title>${marker.label}</title></circle>`).join('');
+        const cursor = `<line class="chart-cursor" x1="${xAt(currentDistance)}" y1="${top}" x2="${xAt(currentDistance)}" y2="${bottom}"/>`;
+        speedChart.innerHTML = `${common(ySpeed, speedMax, 'm/s')}<path class="chart-curve-speed" d="${makePath('speed', ySpeed)}"/>${markersFor(ySpeed, 'speed')}${cursor}`;
+        const limitY = yG(3);
+        gforceChart.innerHTML = `${common(yG, gMax, 'g')}<line class="chart-limit" x1="${left}" y1="${limitY}" x2="${right}" y2="${limitY}"/><path class="chart-curve-g" d="${makePath('normalG', yG)}"/>${markersFor(yG, 'normalG')}${cursor}`;
       }
 
       function renderFailureMarkers() {
         failuresLayer.innerHTML = failureMarkers.map(marker => `<g><circle class="${marker.kind === 'loss' ? 'failure-marker' : 'warning-marker'}" cx="${marker.x}" cy="${marker.y}" r="11"/><text x="${marker.x}" y="${marker.y + 4}" text-anchor="middle" fill="white" font-size="12" font-weight="900">${marker.kind === 'loss' ? '!' : '3'}</text><title>${marker.label}</title></g>`).join('');
       }
 
+      function drawSupports() {
+        const path = trackLayer.querySelector('#track-path');
+        const totalLength = path.getTotalLength();
+        const supports = [];
+        for (let distance = 28; distance < totalLength - 12; distance += 58) {
+          const point = path.getPointAtLength(distance);
+          const groundY = 397 - (point.x / 960) * 18;
+          if (groundY - point.y < 28) continue;
+          const baseY = groundY;
+          const x = point.x;
+          const topY = point.y + 8;
+          const braceY = topY + (baseY - topY) * 0.58;
+          const footX = x + 13;
+          supports.push(`<g aria-hidden="true"><line class="support-outline" x1="${x}" y1="${topY}" x2="${x}" y2="${baseY}"/><line class="support-column" x1="${x}" y1="${topY}" x2="${x}" y2="${baseY}"/><line class="support-brace" x1="${x}" y1="${braceY}" x2="${footX}" y2="${baseY}"/><line class="support-brace" x1="${x}" y1="${baseY - 1}" x2="${footX}" y2="${baseY - 1}"/><line class="support-outline" x1="${x - 8}" y1="${baseY}" x2="${footX + 5}" y2="${baseY}"/><line class="support-column" x1="${x - 8}" y1="${baseY}" x2="${footX + 5}" y2="${baseY}"/></g>`);
+        }
+        supportsLayer.innerHTML = supports.join('');
+      }
+
       function drawCar(sample) {
         if (!sample) return;
         carLayer.setAttribute('visibility', 'visible');
-        carLayer.innerHTML = `<g transform="translate(${sample.px} ${sample.py - 13}) rotate(${sample.angle})"><rect class="car-body" x="-17" y="-11" width="34" height="17" rx="7"/><rect class="car-window" x="-8" y="-8" width="12" height="7" rx="3"/><circle class="car-wheel" cx="-9" cy="8" r="5"/><circle class="car-wheel" cx="10" cy="8" r="5"/></g>`;
+        const cars = [];
+        for (let index = 2; index >= 0; index--) {
+          const position = sample.s + index * trainSpacing;
+          if (position > rideSamples[rideSamples.length - 1].s) continue;
+          const car = sampleAt(position);
+          cars.push(`<g transform="translate(${car.px} ${car.py - 13}) rotate(${car.angle})"><rect class="car-body" x="-15" y="-11" width="30" height="17" rx="7"/><rect class="car-window" x="-7" y="-8" width="11" height="7" rx="3"/><circle class="car-wheel" cx="-8" cy="8" r="5"/><circle class="car-wheel" cx="9" cy="8" r="5"/></g>`);
+        }
+        carLayer.innerHTML = cars.join('');
       }
 
       function setRideState(state, message) {
@@ -348,7 +460,7 @@
         const active = state === 'running' || state === 'paused';
         heightInput.disabled = active;
         document.querySelector('#reset-track').disabled = active;
-        startButton.disabled = state === 'finished' || state === 'failed' || state === 'running' || !rideSamples.length;
+        startButton.disabled = state === 'finished' || state === 'failed' || state === 'running';
         startButton.innerHTML = state === 'paused' ? '▶ &nbsp; Resume ride' : '▶ &nbsp; Start ride';
         pauseButton.disabled = state !== 'running';
         resetButton.disabled = state === 'idle';
@@ -377,7 +489,16 @@
         failureMarkers = [];
         lastWarningDistance = -Infinity;
         rideDistance = 0;
+        rideEndDistance = Math.max(0, rideSamples[rideSamples.length - 1].s - trainSpacing * 2);
         renderFailureMarkers();
+        buildRideSamples(true);
+        if (energyBarrier) {
+          failureMarkers.push({ ...energyBarrier, speed: 0, normalG: 0, kind: 'loss', label: `Track rises above the ${Number(heightInput.value)} m starting height.` });
+          renderFailureMarkers();
+          renderCharts(0);
+          rideStatus.textContent = `This hill is higher than the ${Number(heightInput.value)} m starting crest. Lower the hill or raise the starting height, then try again.`;
+          return;
+        }
         const first = sampleAt(0);
         if (!first || rideSamples.length < 3 || rideSamples[rideSamples.length - 1].s <= 0) {
           setRideState('finished', 'There is no reachable track to ride from this starting height. Reset to edit the track.');
@@ -397,23 +518,24 @@
         const current = sampleAt(rideDistance);
         const acceleration = current ? -gravity * Math.sin(current.alpha) : 0;
         const advance = Math.max(0, current.speed * dt + 0.5 * Math.max(0, acceleration) * dt * dt);
-        rideDistance = Math.min(rideSamples[rideSamples.length - 1].s, rideDistance + advance);
+        rideDistance = Math.min(rideEndDistance, rideDistance + advance);
         const sample = sampleAt(rideDistance);
         drawCar(sample);
         showLiveReadings(sample);
 
-        if (sample.normalG < 0) {
-          failureMarkers.push({ x: sample.px, y: sample.py, kind: 'loss', label: 'Below 0 g: the car loses contact with the track. Ride stopped.' });
+        if (sample.normalG < 0 && rideDistance - lastNegativeGMarkerDistance >= 2.5) {
+          failureMarkers.push({ x: sample.px, y: sample.py, s: sample.s, speed: sample.speed, normalG: sample.normalG, kind: 'loss', label: `Negative normal g-force (${sample.normalG.toFixed(2)} g). Cart kept on track in this simulation.` });
+          lastNegativeGMarkerDistance = rideDistance;
           renderFailureMarkers();
-          setRideState('failed', 'The car would lose contact here (normal g-force below 0). Reset the ride to edit the track.');
-          return;
+          rideStatus.textContent = 'Bump warning: normal g-force is below 0 g. The cart stays on the track in this simulation.';
         }
         if (sample.normalG > 3 && rideDistance - lastWarningDistance >= 2.5) {
-          failureMarkers.push({ x: sample.px, y: sample.py, kind: 'high', label: 'Above 3 g: high normal g-force.' });
+          failureMarkers.push({ x: sample.px, y: sample.py, s: sample.s, speed: sample.speed, normalG: sample.normalG, kind: 'high', label: 'Above 3 g: high normal g-force.' });
           lastWarningDistance = rideDistance;
           renderFailureMarkers();
         }
-        if (rideDistance >= rideSamples[rideSamples.length - 1].s - 0.01) {
+        renderCharts(rideDistance);
+        if (rideDistance >= rideEndDistance - 0.01) {
           setRideState('finished', rideCannotReachEnd ? 'The car reached the highest reachable point and cannot continue higher. Reset to edit the track.' : 'Ride complete! Reset to edit the track or try another run.');
           return;
         }
@@ -425,6 +547,7 @@
         rideDistance = 0;
         failureMarkers = [];
         lastWarningDistance = -Infinity;
+        lastNegativeGMarkerDistance = -Infinity;
         carLayer.setAttribute('visibility', 'hidden');
         carLayer.innerHTML = '';
         renderFailureMarkers();

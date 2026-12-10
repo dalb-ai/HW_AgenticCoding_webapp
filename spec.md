@@ -28,15 +28,15 @@ Let a user draw a 2D roller coaster track, run a car along it, and observe the c
   `v = sqrt(2 * g * (h0 - h))`
 
   where `h0` is the starting height, `h` is the car's current height, and `g` is gravitational acceleration. The simulation must handle points above the starting height without producing an invalid square root; the initial implementation can stop the car at the highest reachable point.
-- Calculate vertical normal force / apparent g-force from the local track slope, signed curvature, and speed. The implementation must document its sign convention and verify the result on a straight section, a crest, and a valley. Display the reading as a multiple of standard gravity (g).
+- Calculate normal force from the local track slope, signed curvature, and speed. Display normal g-force as the normal force divided by the car's weight, in multiples of standard gravity (g). The implementation must document its sign convention and verify the result on a straight section, a crest, and a valley.
 - Advance the car along the curve using the calculated speed, so its position and displayed readings stay synchronized.
 
 ## Outputs
 
 - Animated car following the track.
 - Live speed reading, displayed in m/s.
-- Live vertical g-force reading, displayed as a multiple of g.
-- Charts below the track canvas showing speed and vertical g-force over track position for the current run.
+- Live normal g-force reading, displayed as a multiple of g.
+- Charts below the track canvas showing speed and normal g-force over track position for the current run.
 - Failure markers placed on the track and corresponding chart locations.
 
 ## Failure behavior
@@ -55,7 +55,7 @@ Let a user draw a 2D roller coaster track, run a car along it, and observe the c
 ## Validation
 
 - Check speed against the energy equation at known height differences.
-- Check g-force on a straight track, at the bottom of a valley, and at the top of a crest with known radius and speed.
+- Check normal g-force on a straight track, at the bottom of a valley, and at the top of a crest with known radius and speed.
 - Confirm that negative normal force and the configured g-force limit produce markers at the correct track locations.
 
 ## Out of scope

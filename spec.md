@@ -41,9 +41,9 @@ Let a user draw a 2D roller coaster track, run a car along it, and observe the c
 
 ## Failure behavior
 
-- Mark locations where the calculated normal force is negative; this means the track cannot keep the car in contact under the point-mass model.
-- Mark locations where the absolute vertical g-force exceeds a configurable limit. Use 3 g as the initial default; make the limit visible to the user.
-- Explain each marker with a short label or tooltip. These markers are simulation feedback, not a ride score.
+- If normal g-force drops below 0 g, mark the spot and stop the simulation.
+- If normal g-force rises above 3 g, mark the spot and continue the simulation.
+- Explain markers with a short label or tooltip.
 
 ## Look and feel
 

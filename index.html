@@ -81,6 +81,17 @@
     .metric:last-child .metric-value { color: #158263; }
     .metric-detail { display: block; margin-top: 1px; color: var(--muted); font-size: 11px; }
     .physics-note { margin: 12px 2px 0; color: var(--muted); font-size: 11px; line-height: 1.4; }
+    .ride-controls { display: flex; gap: 9px; margin-top: 14px; }
+    .ride-controls button { border: 0; border-radius: 12px; padding: 10px 15px; font-weight: 800; cursor: pointer; }
+    .ride-controls button:disabled { opacity: .45; cursor: not-allowed; }
+    .ride-primary { background: var(--pink); color: white; box-shadow: 0 4px 0 #c6406a; }
+    .ride-secondary { background: #eeecf8; color: #514879; }
+    .ride-status { margin: 9px 1px 0; color: var(--muted); font-size: 12px; min-height: 17px; }
+    .failure-marker { fill: #ff573d; stroke: white; stroke-width: 3; }
+    .warning-marker { fill: #ffad32; stroke: white; stroke-width: 3; }
+    .car-body { fill: #f05d8b; stroke: white; stroke-width: 3; }
+    .car-window { fill: #fff3a8; }
+    .car-wheel { fill: #34334b; stroke: white; stroke-width: 2; }
     .footer { margin: 16px 4px 0; color: #837f73; font-size: 11px; text-align: center; }
     @media (max-width: 800px) {
       .page { width: min(100% - 24px, 650px); padding-top: 17px; }
@@ -137,6 +148,8 @@
             <path d="M0 424 Q160 390 310 423 T620 412 T960 406" fill="none" stroke="#70c996" stroke-width="3" opacity=".65"/>
             <g id="track-layer"></g>
             <g id="points-layer"></g>
+            <g id="failures-layer"></g>
+            <g id="car-layer" visibility="hidden"></g>
             <text x="39" y="437" class="axis-label">HEIGHT ↑</text>
             <text x="887" y="437" class="axis-label">TRACK →</text>
           </svg>
@@ -159,12 +172,18 @@
     <section class="card physics" aria-labelledby="physics-title">
       <div class="physics-head"><h2 id="physics-title">Ride preview</h2><span>Updates as you shape the track</span></div>
       <div class="metrics">
-        <div class="metric"><span class="metric-label">Top speed</span><output class="metric-value" id="speed-value">0.00</output><span class="metric-detail" id="speed-detail">m/s · from starting height</span></div>
-        <div class="metric"><span class="metric-label">Peak normal g-force</span><output class="metric-value" id="gforce-value">1.00</output><span class="metric-detail" id="gforce-detail">g · along reachable track</span></div>
+        <div class="metric"><span class="metric-label" id="speed-label">Top speed preview</span><output class="metric-value" id="speed-value">0.00</output><span class="metric-detail" id="speed-detail">m/s · from starting height</span></div>
+        <div class="metric"><span class="metric-label" id="gforce-label">Peak normal g-force</span><output class="metric-value" id="gforce-value">1.00</output><span class="metric-detail" id="gforce-detail">g · along reachable track</span></div>
       </div>
       <p class="physics-note">Estimated from rest with no friction or air resistance. The preview only includes track at or below the starting height.</p>
+      <div class="ride-controls">
+        <button class="ride-primary" id="start-ride" type="button">▶ &nbsp; Start ride</button>
+        <button class="ride-secondary" id="pause-ride" type="button" disabled>Ⅱ &nbsp; Pause</button>
+        <button class="ride-secondary" id="reset-ride" type="button" disabled>↺ &nbsp; Reset ride</button>
+      </div>
+      <p class="ride-status" id="ride-status" role="status" aria-live="polite">Ready when you are. Shape the track, then start your ride!</p>
     </section>
-    <p class="footer">A little science, a lot of coaster energy. &nbsp;·&nbsp; Stage 2 of 4</p>
+    <p class="footer">A little science, a lot of coaster energy. &nbsp;·&nbsp; Stage 3 of 4</p>
   </div>
 
   <script>
@@ -172,12 +191,20 @@
       const svg = document.querySelector('#track-canvas');
       const trackLayer = document.querySelector('#track-layer');
       const pointsLayer = document.querySelector('#points-layer');
+      const failuresLayer = document.querySelector('#failures-layer');
+      const carLayer = document.querySelector('#car-layer');
       const heightInput = document.querySelector('#height');
       const heightOutput = document.querySelector('#height-output');
       const speedValue = document.querySelector('#speed-value');
       const speedDetail = document.querySelector('#speed-detail');
       const gforceValue = document.querySelector('#gforce-value');
       const gforceDetail = document.querySelector('#gforce-detail');
+      const speedLabel = document.querySelector('#speed-label');
+      const gforceLabel = document.querySelector('#gforce-label');
+      const rideStatus = document.querySelector('#ride-status');
+      const startButton = document.querySelector('#start-ride');
+      const pauseButton = document.querySelector('#pause-ride');
+      const resetButton = document.querySelector('#reset-ride');
       const gravity = 9.81;
       const initialPoints = [
         { x: 80, y: 232, fixed: true, label: 'Start' },
@@ -190,6 +217,14 @@
       ];
       let points = initialPoints.map(point => ({ ...point }));
       let dragging = -1;
+      let rideState = 'idle';
+      let rideSamples = [];
+      let rideCannotReachEnd = false;
+      let rideDistance = 0;
+      let lastFrame = 0;
+      let animationFrame = 0;
+      let failureMarkers = [];
+      let lastWarningDistance = -Infinity;
 
       function smoothPath(values) {
         let d = `M ${values[0].x} ${values[0].y}`;
@@ -221,15 +256,15 @@
           point.addEventListener('pointerdown', startDrag);
           point.addEventListener('keydown', nudgePoint);
         });
+        renderFailureMarkers();
         updatePhysicsPreview();
       }
 
-      function updatePhysicsPreview() {
+      function buildRideSamples() {
         const path = trackLayer.querySelector('#track-path');
         const totalLength = path.getTotalLength();
-        const count = 500;
-        const worldPoints = [];
-        let reachableLength = totalLength;
+        const count = 900;
+        const raw = [];
         const startHeight = Number(heightInput.value);
 
         for (let i = 0; i <= count; i++) {
@@ -237,41 +272,164 @@
           const point = path.getPointAtLength(distance);
           const height = (370 - point.y) / 2.7;
           if (height > startHeight + 0.02) {
-            reachableLength = distance;
             break;
           }
-          worldPoints.push({ x: point.x / 7, y: height, distance });
+          const last = raw[raw.length - 1];
+          const x = point.x / 7;
+          const ds = last ? Math.hypot(x - last.x, height - last.y) : 0;
+          raw.push({ x, y: height, px: point.x, py: point.y, pathDistance: distance, s: (last?.s || 0) + ds });
         }
+        rideCannotReachEnd = raw.length > 0 && raw[raw.length - 1].pathDistance < totalLength - totalLength / count * 1.5;
 
-        let topSpeed = 0;
-        let peakNormalG = 0;
-        let peakAt = 0;
-        for (let i = 1; i < worldPoints.length - 1; i++) {
-          const a = worldPoints[i - 1];
-          const b = worldPoints[i];
-          const c = worldPoints[i + 1];
+        for (let i = 0; i < raw.length; i++) {
+          const a = raw[Math.max(0, i - 1)];
+          const b = raw[i];
+          const c = raw[Math.min(raw.length - 1, i + 1)];
           const ab = Math.hypot(b.x - a.x, b.y - a.y);
           const bc = Math.hypot(c.x - b.x, c.y - b.y);
           const ac = Math.hypot(c.x - a.x, c.y - a.y);
-          if (ab === 0 || bc === 0 || ac === 0) continue;
           const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
-          const curvature = 2 * cross / (ab * bc * ac);
+          const curvature = ab > 0 && bc > 0 && ac > 0 ? 2 * cross / (ab * bc * ac) : 0;
           const tangentAngle = Math.atan2(c.y - a.y, c.x - a.x);
-          const speed = Math.sqrt(Math.max(0, 2 * gravity * (startHeight - b.y)));
-          const normalG = Math.cos(tangentAngle) + speed * speed * curvature / gravity;
-          topSpeed = Math.max(topSpeed, speed);
-          if (normalG > peakNormalG) {
-            peakNormalG = normalG;
-            peakAt = b.distance;
-          }
+          b.speed = Math.sqrt(Math.max(0, 2 * gravity * (startHeight - b.y)));
+          b.normalG = Math.cos(tangentAngle) + b.speed * b.speed * curvature / gravity;
+          b.alpha = tangentAngle;
+          b.angle = Math.atan2(-(c.y - a.y), c.x - a.x) * 180 / Math.PI;
         }
-        const reachableMeters = reachableLength / 7;
+        return raw;
+      }
+
+      function sampleAt(distance) {
+        if (!rideSamples.length) return null;
+        const target = Math.max(0, Math.min(distance, rideSamples[rideSamples.length - 1].s));
+        let low = 0;
+        let high = rideSamples.length - 1;
+        while (low < high - 1) {
+          const mid = (low + high) >> 1;
+          if (rideSamples[mid].s < target) low = mid;
+          else high = mid;
+        }
+        const a = rideSamples[low];
+        const b = rideSamples[high] || a;
+        const span = b.s - a.s;
+        const t = span > 0 ? (target - a.s) / span : 0;
+        const mix = key => a[key] + (b[key] - a[key]) * t;
+        return { s: target, x: mix('x'), y: mix('y'), px: mix('px'), py: mix('py'), speed: mix('speed'), normalG: mix('normalG'), alpha: mix('alpha'), angle: mix('angle') };
+      }
+
+      function updatePhysicsPreview() {
+        rideSamples = buildRideSamples();
+        const topSpeed = rideSamples.reduce((max, sample) => Math.max(max, sample.speed || 0), 0);
+        const peak = rideSamples.reduce((best, sample) => (sample.normalG || 0) > best.normalG ? sample : best, { normalG: 0, s: 0 });
+        speedLabel.textContent = 'Top speed preview';
+        gforceLabel.textContent = 'Peak normal g-force';
         speedValue.value = topSpeed.toFixed(2);
         speedValue.textContent = topSpeed.toFixed(2);
-        speedDetail.textContent = `m/s · about ${reachableMeters.toFixed(1)} m reachable`;
-        gforceValue.value = peakNormalG.toFixed(2);
-        gforceValue.textContent = peakNormalG.toFixed(2);
-        gforceDetail.textContent = `g · peak at ${ (peakAt / 7).toFixed(1) } m`;
+        speedDetail.textContent = `m/s · calculated from starting height`;
+        gforceValue.value = peak.normalG.toFixed(2);
+        gforceValue.textContent = peak.normalG.toFixed(2);
+        gforceDetail.textContent = `g · peak at ${peak.s.toFixed(1)} m`;
+        if (rideState === 'idle') startButton.disabled = rideSamples.length < 3 || rideSamples[rideSamples.length - 1].s <= 0;
+      }
+
+      function renderFailureMarkers() {
+        failuresLayer.innerHTML = failureMarkers.map(marker => `<g><circle class="${marker.kind === 'loss' ? 'failure-marker' : 'warning-marker'}" cx="${marker.x}" cy="${marker.y}" r="11"/><text x="${marker.x}" y="${marker.y + 4}" text-anchor="middle" fill="white" font-size="12" font-weight="900">${marker.kind === 'loss' ? '!' : '3'}</text><title>${marker.label}</title></g>`).join('');
+      }
+
+      function drawCar(sample) {
+        if (!sample) return;
+        carLayer.setAttribute('visibility', 'visible');
+        carLayer.innerHTML = `<g transform="translate(${sample.px} ${sample.py - 13}) rotate(${sample.angle})"><rect class="car-body" x="-17" y="-11" width="34" height="17" rx="7"/><rect class="car-window" x="-8" y="-8" width="12" height="7" rx="3"/><circle class="car-wheel" cx="-9" cy="8" r="5"/><circle class="car-wheel" cx="10" cy="8" r="5"/></g>`;
+      }
+
+      function setRideState(state, message) {
+        rideState = state;
+        rideStatus.textContent = message;
+        const active = state === 'running' || state === 'paused';
+        heightInput.disabled = active;
+        document.querySelector('#reset-track').disabled = active;
+        startButton.disabled = state === 'finished' || state === 'failed' || state === 'running' || !rideSamples.length;
+        startButton.innerHTML = state === 'paused' ? '▶ &nbsp; Resume ride' : '▶ &nbsp; Start ride';
+        pauseButton.disabled = state !== 'running';
+        resetButton.disabled = state === 'idle';
+        document.querySelectorAll('.point').forEach(point => point.setAttribute('aria-disabled', String(active)));
+      }
+
+      function showLiveReadings(sample) {
+        speedLabel.textContent = 'Current speed';
+        gforceLabel.textContent = 'Current normal g-force';
+        speedValue.value = sample.speed.toFixed(2);
+        speedValue.textContent = sample.speed.toFixed(2);
+        speedDetail.textContent = 'm/s';
+        gforceValue.value = sample.normalG.toFixed(2);
+        gforceValue.textContent = sample.normalG.toFixed(2);
+        gforceDetail.textContent = 'g · normal force / car weight';
+      }
+
+      function startRide() {
+        if (rideState === 'paused') {
+          setRideState('running', 'Ride resumed. Your track is locked until reset.');
+          lastFrame = 0;
+          animationFrame = requestAnimationFrame(tick);
+          return;
+        }
+        if (rideState !== 'idle') return;
+        failureMarkers = [];
+        lastWarningDistance = -Infinity;
+        rideDistance = 0;
+        renderFailureMarkers();
+        const first = sampleAt(0);
+        if (!first || rideSamples.length < 3 || rideSamples[rideSamples.length - 1].s <= 0) {
+          setRideState('finished', 'There is no reachable track to ride from this starting height. Reset to edit the track.');
+          return;
+        }
+        drawCar(first);
+        showLiveReadings(first);
+        setRideState('running', 'Away we go! Track editing is locked during the ride.');
+        lastFrame = 0;
+        animationFrame = requestAnimationFrame(tick);
+      }
+
+      function tick(now) {
+        if (rideState !== 'running') return;
+        const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.05) : 0.016;
+        lastFrame = now;
+        const current = sampleAt(rideDistance);
+        const acceleration = current ? -gravity * Math.sin(current.alpha) : 0;
+        const advance = Math.max(0, current.speed * dt + 0.5 * Math.max(0, acceleration) * dt * dt);
+        rideDistance = Math.min(rideSamples[rideSamples.length - 1].s, rideDistance + advance);
+        const sample = sampleAt(rideDistance);
+        drawCar(sample);
+        showLiveReadings(sample);
+
+        if (sample.normalG < 0) {
+          failureMarkers.push({ x: sample.px, y: sample.py, kind: 'loss', label: 'Below 0 g: the car loses contact with the track. Ride stopped.' });
+          renderFailureMarkers();
+          setRideState('failed', 'The car would lose contact here (normal g-force below 0). Reset the ride to edit the track.');
+          return;
+        }
+        if (sample.normalG > 3 && rideDistance - lastWarningDistance >= 2.5) {
+          failureMarkers.push({ x: sample.px, y: sample.py, kind: 'high', label: 'Above 3 g: high normal g-force.' });
+          lastWarningDistance = rideDistance;
+          renderFailureMarkers();
+        }
+        if (rideDistance >= rideSamples[rideSamples.length - 1].s - 0.01) {
+          setRideState('finished', rideCannotReachEnd ? 'The car reached the highest reachable point and cannot continue higher. Reset to edit the track.' : 'Ride complete! Reset to edit the track or try another run.');
+          return;
+        }
+        animationFrame = requestAnimationFrame(tick);
+      }
+
+      function resetRide() {
+        cancelAnimationFrame(animationFrame);
+        rideDistance = 0;
+        failureMarkers = [];
+        lastWarningDistance = -Infinity;
+        carLayer.setAttribute('visibility', 'hidden');
+        carLayer.innerHTML = '';
+        renderFailureMarkers();
+        updatePhysicsPreview();
+        setRideState('idle', 'Ready when you are. Shape the track, then start your ride!');
       }
 
       function svgPosition(event) {
@@ -282,6 +440,8 @@
       }
 
       function startDrag(event) {
+        if (rideState === 'running' || rideState === 'paused') return;
+        if (rideState === 'finished' || rideState === 'failed') resetRide();
         dragging = Number(event.currentTarget.dataset.index);
         svg.setPointerCapture(event.pointerId);
       }
@@ -299,6 +459,8 @@
       function endDrag() { dragging = -1; }
 
       function nudgePoint(event) {
+        if (rideState === 'running' || rideState === 'paused') return;
+        if (rideState === 'finished' || rideState === 'failed') resetRide();
         const index = Number(event.currentTarget.dataset.index);
         const offsets = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] };
         if (!offsets[event.key]) return;
@@ -312,6 +474,7 @@
       }
 
       function setHeight() {
+        if (rideState === 'finished' || rideState === 'failed') resetRide();
         const height = Number(heightInput.value);
         heightOutput.value = `${height} m`;
         heightOutput.textContent = `${height} m`;
@@ -323,7 +486,15 @@
       svg.addEventListener('pointerup', endDrag);
       svg.addEventListener('pointercancel', endDrag);
       heightInput.addEventListener('input', setHeight);
+      startButton.addEventListener('click', startRide);
+      pauseButton.addEventListener('click', () => {
+        if (rideState !== 'running') return;
+        cancelAnimationFrame(animationFrame);
+        setRideState('paused', 'Ride paused. Track editing stays locked until reset.');
+      });
+      resetButton.addEventListener('click', resetRide);
       document.querySelector('#reset-track').addEventListener('click', () => {
+        resetRide();
         points = initialPoints.map(point => ({ ...point }));
         heightInput.value = '60';
         setHeight();

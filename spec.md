@@ -55,9 +55,29 @@ Let a user draw a 2D roller coaster track, run a car along it, and observe the c
 
 ## Validation
 
-- Check speed against the energy equation at known height differences.
-- Check normal g-force on a straight track, at the bottom of a valley, and at the top of a crest with known radius and speed.
-- Confirm that negative normal force and the configured g-force limit produce markers at the correct track locations.
+Use `g = 9.81 m/s²`. Let `h0` be the starting height, `h` the car's current height, `α` the track tangent angle measured from horizontal, and `κ` the signed curvature (positive when the track curves upward, negative when it curves downward).
+
+### Speed
+
+Check the energy equation:
+
+`v = sqrt(2 * g * (h0 - h))`
+
+For example, from rest at `h0 = 10 m`, the speed at `h = 5 m` should be `sqrt(2 * 9.81 * 5) ≈ 9.90 m/s`.
+
+### Normal g-force
+
+Check the signed normal load:
+
+`normal_g = N / (m * g) = cos(α) + (v² * κ / g)`
+
+where `N` is the track's normal force and `m` is the car's mass. Mass cancels, so the displayed value does not depend on the chosen car mass.
+
+- Straight, horizontal track: `κ = 0`, `α = 0`, so `normal_g = 1`.
+- Bottom of a valley with radius `R`: `κ = 1/R`, `α = 0`, so `normal_g = 1 + v²/(gR)`.
+- Top of a crest with radius `R`: `κ = -1/R`, `α = 0`, so `normal_g = 1 - v²/(gR)`.
+
+Confirm that `normal_g < 0` stops the run and marks the track, while `normal_g > 3` marks the track and allows the run to continue.
 
 ## Out of scope
 

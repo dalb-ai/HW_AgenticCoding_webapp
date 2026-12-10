@@ -16,7 +16,7 @@ Let a user draw a 2D roller coaster track, run a car along it, and observe the c
 - Show a large track canvas with visible start and end markers and draggable track control points.
 - Use a smooth curve through the edited points. Updating a point updates the curve and ride calculations.
 - Show the track and car in a consistent 2D coordinate system, with height increasing upward.
-- Provide a starting crest height and simulation controls (start, pause/resume, reset).
+- Provide a starting crest height in the range 0–100 m and simulation controls (start, pause/resume, reset). Reject values outside this range.
 - Keep the interface usable at narrower window sizes; charts and readings may stack below the canvas.
 
 ## Simulation and physics
